@@ -1,0 +1,11 @@
+{
+  "name": "relay",
+  "version": "1.0.0",
+  "description": "Prepare a quarterly cash flow check-in from a client's Relay accounts and allocation notes: what reached each account, the flags, a short agenda, and a client note that only asks questions. It never moves money or sends the note.",
+  "author": {
+    "name": "Kick",
+    "email": "support@kick.co",
+    "url": "https://kick.co"
+  },
+  "displayName": "Relay Cash Flow Check-in"
+}

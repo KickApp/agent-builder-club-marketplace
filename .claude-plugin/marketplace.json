@@ -150,6 +150,21 @@
       "repository": "https://github.com/KickApp/agent-builder-club-marketplace",
       "category": "accounting",
       "strict": true
+    },
+    {
+      "name": "relay",
+      "source": "./plugins/relay",
+      "description": "Prepare a quarterly cash flow check-in from a client's Relay accounts and allocation notes: what reached each account, the flags, a short agenda, and a client note that only asks questions. It never moves money or sends the note.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Kick",
+        "email": "support@kick.co",
+        "url": "https://kick.co"
+      },
+      "homepage": "https://www.agentbuilder.club/builders/relay/relay-cash-flow",
+      "repository": "https://github.com/KickApp/agent-builder-club-marketplace",
+      "category": "accounting",
+      "strict": true
     }
   ]
 }
