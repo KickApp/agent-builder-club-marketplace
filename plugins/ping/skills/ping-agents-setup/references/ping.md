@@ -1,8 +1,7 @@
 # Ping binding: ping-agents-setup
 
-Loaded at Procedure steps 1 to 3. Grounded in `connectors/ping/` (live Ping MCP at
-`https://app.pingassistant.com/api/mcp`, read 2026-11-09 and 2026-11-11). Every call is a
-read.
+Loaded at Procedure steps 1 to 3. The Ping MCP server is at
+`https://app.pingassistant.com/api/mcp`. Every call is a read.
 
 ## Tools used
 

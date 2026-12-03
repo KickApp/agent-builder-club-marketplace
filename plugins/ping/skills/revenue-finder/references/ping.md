@@ -2,15 +2,7 @@
 
 Loaded at Procedure steps 1 to 6 when Ping is connected. Ping holds the conversation
 half: meeting transcripts, client email, the client summary, action items, Slack, and
-the firm's services and agreements. Every call is a read. Every tool and parameter here
-comes from `connectors/ping/`.
-
-## Status
-
-Written 2026-11-09 from the live Ping pack (`connectors/ping/`). Run once live
-2026-11-11 on Ping's demo firm (client "Big W Construction"): 35 Ping calls, one empty
-transcript, no rejected call. Rows that run could not exercise are named under Not
-verified.
+the firm's services and agreements. Every call is a read.
 
 ## Tools used
 
@@ -120,12 +112,3 @@ is never called: `create_meeting_agenda`, `update_meeting_agenda`, `update_actio
 `add_client_contact`, `update_client_contact`, `remove_client_contact`,
 `add_tag_to_meeting`, `link_meeting_to_client`, `remove_meeting_attendee`. Ping's bulk download of
 every meeting is never called either.
-
-## Not verified
-
-- `get_recent_slack_messages` returning threads, and `get_slack_thread`: no channel was
-  linked.
-- `get_org_agreements` returning an agreement for the client: Big W had none on file.
-- The 2026-11-11 rules (unread count for the report, misfiled transcripts, empty
-  transcripts, speaker labels, the email count, agreements with Anchor connected) were
-  written after the run that found them.

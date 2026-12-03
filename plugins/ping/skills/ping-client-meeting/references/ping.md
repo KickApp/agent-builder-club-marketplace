@@ -2,15 +2,7 @@
 
 Loaded at Procedure step 2 and used at steps 3, 4, 6, and 7. Ping holds the conversation
 half: meetings and transcripts, client email, the client summary, action items, Slack,
-and the firm's services and agreements. Every call is a read. Every tool and parameter
-here comes from `connectors/ping/`.
-
-## Status
-
-Verified live 2026-11-09 on a firm account's sample client ("Camden Bean (Example)"),
-3 runs of each mode, and 2026-11-11 on Ping's demo firm: a prep for Big W Construction
-with a booked meeting, services, agreements, and Insights, and a recap with a client
-call. Rows the runs could not exercise are named under Not verified.
+and the firm's services and agreements. Every call is a read.
 
 ## Tools used
 
@@ -165,18 +157,3 @@ is never called: `create_meeting_agenda`, `update_meeting_agenda`, `update_actio
 `add_client_contact`, `update_client_contact`, `remove_client_contact`,
 `add_tag_to_meeting`, `link_meeting_to_client`, `remove_meeting_attendee`. Ping's bulk download of
 every meeting is never called either. Offer the agenda as text in chat.
-
-## Not verified
-
-The test accounts had no data for these, so no run called them with results:
-
-- `client_email_search` returning email inside the 90-day window: Big W's email was
-  older. (revenue-finder's run on the same account read its email in full.)
-- `get_recent_slack_messages` returning threads, and `get_slack_thread`: no channel was
-  linked.
-- `get_org_agreements` returning an agreement for the client: Big W had none on file.
-- Recap with a transcribed client call today, and recap email that came back: the one
-  client call that day had no transcript and no email.
-- The rule for an exact-name match in `otherMatches`, and the 2026-11-11 rules (title
-  naming another contact, misfiled transcripts, speaker labels, public mail domains,
-  tomorrow's meeting) were written after the runs that found them.

@@ -755,16 +755,24 @@ def compact(v, bare=False):
 # ----------------------------------------------------------------------------
 # Chart flowables, hand drawn for control over fills and the variance strip.
 # ----------------------------------------------------------------------------
+# Inter's em square. Labels are placed from these so a glyph never sits on a bar
+# or walks out of the chart into the sentence above it.
+_ASC = 1984 / 2048
+_DESC = 494 / 2048
+
+
 class TrendChart(Flowable):
     """Twelve period bars with a variance strip beneath, on a shared axis."""
 
     # Vertical budget, bottom up. Every band is explicit so nothing collides.
     AXIS_H  = 9     # month labels
-    STRIP_H = 46    # variance strip, zero line centred
+    STRIP_H = 54    # variance strip: a label band, the bars, a label band
     GAP_H   = 10
     CAP_H   = 0     # the page note explains the strip once, so no per-chart caption
     MAIN_H  = 70    # main bars
-    LBL_H   = 9     # value labels above main bars
+    LBL_H   = 12    # value labels above main bars
+    VAR_FS  = 5.2
+    MAIN_FS = 5.6
 
     def __init__(self, values, labels, polarity=1, width=6.9*inch,
                  projected_from=None):
@@ -778,28 +786,69 @@ class TrendChart(Flowable):
     def wrap(self, aw, ah):
         return self.width, self.height
 
+    def _glyph_box(self, c, text, cx, baseline, size):
+        w = c.stringWidth(text, FONT, size)
+        return (cx - w / 2 - 0.5, baseline - size * _DESC,
+                cx + w / 2 + 0.5, baseline + size * _ASC)
+
+    def _clear(self, box, blocked):
+        """The glyph stays inside the chart and misses every bar and label already placed."""
+        x0, y0, x1, y1 = box
+        if x0 < -0.4 or x1 > self.width + 0.4 or y0 < 0.6 or y1 > self.height - 0.4:
+            return False
+        for b in blocked:
+            if x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1]:
+                return False
+        return True
+
     def draw(self):
+        # A label that misses its band used to paint into the paragraph above the
+        # chart. Clip first, then keep every label inside the band anyway.
         c = self.canv
+        c.saveState()
+        clip = c.beginPath()
+        clip.rect(0, 0, self.width, self.height)
+        c.clipPath(clip, stroke=0, fill=0)
+        self._paint(c)
+        c.restoreState()
+
+    def _paint(self, c):
         n = len(self.values)
         slot = self.width / n
         bw = slot * 0.60
         pad = (slot - bw) / 2
+        blocked = []
+
+        def place(text, cx, baseline, size, color):
+            c.setFont(FONT, size)
+            box = self._glyph_box(c, text, cx, baseline, size)
+            if not self._clear(box, blocked):
+                return False
+            blocked.append(box)
+            c.setFillColor(color)
+            c.drawCentredString(cx, baseline, text)
+            return True
 
         # ---- band 1, month labels at the very bottom
         c.setFillColor(MUT)
         c.setFont(FONT, 5.6)
         for i, lab in enumerate(self.labels):
             c.drawCentredString(i * slot + slot/2, 1.5, lab)
+            blocked.append(self._glyph_box(c, lab, i * slot + slot / 2, 1.5, 5.6))
 
-        # ---- band 2, variance strip
+        # ---- band 2, variance strip. Labels sit clear of the bar, in the band
+        # reserved at each end. A label that cannot land there is left off: the
+        # bar still shows the move, and a label on the bar reads as a collision.
         var = [None] + [self.values[i] - self.values[i-1] for i in range(1, n)]
         vals = [v for v in var if v is not None]
         vmax = max((abs(v) for v in vals), default=1) or 1
-        half = (self.STRIP_H - 16) / 2          # room for a label at each end
-        zero = self.AXIS_H + 8 + half
+        end = 12
+        half = (self.STRIP_H - 2 * end) / 2
+        zero = self.AXIS_H + end + half
         c.setStrokeColor(LINE)
         c.setLineWidth(0.5)
         c.line(0, zero, self.width, zero)
+        pending = []
         for i, v in enumerate(var):
             if v is None:
                 continue
@@ -809,24 +858,33 @@ class TrendChart(Flowable):
             fill = NEGBAR if adverse else CMUT
             if v >= 0:
                 bar(c, x, zero, bw, hgt, fill, r=1.4)
-                ly = zero + hgt + 1.8
+                blocked.append((x - 0.4, zero, x + bw + 0.4, zero + hgt))
+                ly = zero + hgt + 2.2 + self.VAR_FS * _DESC
             else:
                 bar(c, x, zero - hgt, bw, hgt, fill, r=1.4)
-                ly = zero - hgt - 6.0
-            c.setFillColor(NEG if adverse else MUT)
-            c.setFont(FONT, 5.2)
-            c.drawCentredString(x + bw/2, ly, compact(v))
+                blocked.append((x - 0.4, zero - hgt, x + bw + 0.4, zero))
+                ly = zero - hgt - 2.2 - self.VAR_FS * _ASC
+            if abs(v) >= 1:
+                pending.append((abs(v), compact(v), x + bw / 2, ly,
+                                NEG if adverse else MUT))
+        # Largest moves keep their labels when two neighbours would collide.
+        for _, text, cx, ly, color in sorted(pending, reverse=True):
+            place(text, cx, ly, self.VAR_FS, color)
 
-        # ---- band 3, main bars. Axis starts at zero, so bars are to scale.
+        # ---- band 3, main bars. The axis includes zero at both ends, so a run of
+        # losses stays inside the plot. Leaving zero out of the top pushed every
+        # label into the sentence above the chart.
         y0 = self.AXIS_H + self.STRIP_H + self.CAP_H + self.GAP_H
         lo = min(0, min(self.values))
-        hi = max(self.values)
+        hi = max(0, max(self.values))
         span = (hi - lo) or 1
+        show_flat = any(abs(v) >= 1 for v in self.values)
+        pending = []
         for i, v in enumerate(self.values):
             x = i * slot + pad
             base = y0 + (0 - lo) / span * self.MAIN_H
             hgt = (v - 0) / span * self.MAIN_H
-            top, bot = max(base, base+hgt), min(base, base+hgt)
+            top, bot = max(base, base + hgt), min(base, base + hgt)
             projected = self.projected_from is not None and i >= self.projected_from
             if projected:
                 c.setFillColor(colors.white)
@@ -843,9 +901,15 @@ class TrendChart(Flowable):
                 # Level bars are pastel, a negative level takes the pastel red,
                 # a loss month should read at a glance without shouting.
                 bar(c, x, bot, bw, abs(hgt), NEGBAR if v < 0 else POSBAR, r=1.8)
-            c.setFillColor(NEG if v < 0 else INK2)
-            c.setFont(FONT, 5.6)
-            c.drawCentredString(x + bw/2, top + 2.4, compact(v))
+            if abs(hgt) > 0.4:
+                blocked.append((x - 0.4, bot, x + bw + 0.4, top))
+            if abs(v) < 1 and not show_flat:
+                continue
+            ly = top + 1.6 + self.MAIN_FS * _DESC
+            pending.append((abs(v), compact(v), x + bw / 2, ly,
+                            NEG if v < 0 else INK2))
+        for _, text, cx, ly, color in sorted(pending, reverse=True):
+            place(text, cx, ly, self.MAIN_FS, color)
 
 
 class CompareBars(Flowable):
