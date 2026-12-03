@@ -114,7 +114,7 @@
   @media(max-width:780px){.grid2{grid-template-columns:1fr}}
 
   /* ---------- cards ---------- */
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:0;max-width:100%}
   .ch{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 18px 0}
   .ct{font-size:14px;font-weight:500;color:var(--ink)}
   .cn{font-size:11.5px;color:var(--mut2);text-align:right;flex:none}
@@ -122,8 +122,8 @@
   /* ---------- kpi tiles ---------- */
   /* No selected/tinted tile variant. A tinted tile on a page with filters reads as an
      active selection, and a reader who takes it for one misreads the whole page. */
-  .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
-  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 17px 16px}
+  .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr))}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 17px 16px;min-width:0}
   /* Four tiles or fewer is the hero row, and it carries the page: bigger figures, more air. */
   .kpis.k4 .kpi{padding:19px 21px 20px}
   .kpis.k4 .k-v{font-size:33px}
@@ -134,8 +134,10 @@
   .k-d.dn{color:var(--neg)}
 
   /* ---------- charts ---------- */
-  .plot{padding:14px 16px 0}
-  .plot svg{display:block;width:100%;height:auto;overflow:visible}
+  /* The curve and its labels stay inside the card. overflow:visible let a spline
+     overshoot and a wide axis label paint past the rounded edge. */
+  .plot{padding:14px 16px 0;min-width:0;overflow:hidden}
+  .plot svg{display:block;width:100%;height:auto;overflow:hidden}
   .lgd{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;padding:8px 18px 15px;
        font-size:11.5px;color:var(--mut)}
   .lgd span{display:inline-flex;align-items:center;gap:6px}
@@ -231,7 +233,9 @@
   /* ---------- matrix ---------- */
   /* Members down, periods across. The wash is a single accent tint scaled by magnitude
      so the eye lands on the big cells; it is emphasis, never a red/green score. */
-  .mx{overflow-x:auto}
+  /* A wide table scrolls inside the card. Without this the columns paint past
+     the rounded edge, which is the bento bleed. */
+  .mx{overflow-x:auto;max-width:100%}
   .mx table{min-width:100%}
   /* Group header and subtotal. The band separates blocks; the rule closes one. */
   tr.mgrp td{background:var(--bg);font-weight:500;color:var(--ink);
@@ -732,15 +736,20 @@
     return { min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step, step: step };
   }
 
-  /* Catmull-Rom to cubic bezier, a soft curve without the overshoot of a loose spline */
-  function smooth(pts){
+  /* Catmull-Rom to cubic bezier. Control points are clamped to the plot, because
+     an unclamped curve overshoots the axis and draws outside the card. */
+  function smooth(pts, yLo, yHi){
     if (!pts.length) return "";
     if (pts.length < 3) return "M" + pts.map(function (p){ return p.x + "," + p.y; }).join(" L");
+    function clampY(y){
+      if (yLo == null) return y;
+      return Math.max(yLo, Math.min(yHi, y));
+    }
     var d = "M" + pts[0].x + "," + pts[0].y, t = 0.2;
     for (var i = 0; i < pts.length - 1; i++) {
       var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-      d += " C" + (p1.x + (p2.x - p0.x) * t) + "," + (p1.y + (p2.y - p0.y) * t) +
-           " " + (p2.x - (p3.x - p1.x) * t) + "," + (p2.y - (p3.y - p1.y) * t) +
+      d += " C" + (p1.x + (p2.x - p0.x) * t) + "," + clampY(p1.y + (p2.y - p0.y) * t) +
+           " " + (p2.x - (p3.x - p1.x) * t) + "," + clampY(p2.y - (p3.y - p1.y) * t) +
            " " + p2.x + "," + p2.y;
     }
     return d;
@@ -874,7 +883,7 @@
 
   function lineSvg(s, ser, mode){
     var half = s.span === "half";
-    var W = half ? 470 : 900, H = half ? 232 : 300, L = 56, R = 10, T = 10, B = 30;
+    var W = half ? 470 : 900, H = half ? 232 : 300, R = 14, T = 18, B = 30;
     var labels = s.labels || [];
     var th = s.threshold && s.threshold.value != null ? Number(s.threshold.value) : null;
 
@@ -893,12 +902,20 @@
     data.forEach(function (d){ d.forEach(function (v){ if (v != null) all.push(v); }); });
     if (th != null) all.push(th);
     if (!all.length) return "";
-    var sc = niceScale(Math.min(0, Math.min.apply(null, all)), Math.max.apply(null, all), half ? 8 : 6);
+    var lo = Math.min(0, Math.min.apply(null, all)), hi = Math.max.apply(null, all);
+    var sc = niceScale(lo, hi + ((hi - lo) || Math.abs(hi) || 1) * 0.08, half ? 8 : 6);
+    var af = axisFmtFor(Math.max(Math.abs(sc.min), Math.abs(sc.max)), s.fmt);
+    /* The gutter is the longest tick, so an axis label is inside the SVG and the
+       brand pass does not truncate it down to the origin. */
+    var L = 56;
+    for (var gv = sc.min; gv <= sc.max + sc.step / 2; gv += sc.step) {
+      L = Math.max(L, 18 + String(af(gv)).length * 6.4);
+    }
+    L = Math.min(L, half ? 130 : 168);
 
     var iw = W - L - R, ih = H - T - B;
     var x = function (i){ return L + (labels.length < 2 ? iw / 2 : (iw * i) / (labels.length - 1)); };
     var y = function (v){ return T + ih - ((v - sc.min) / (sc.max - sc.min)) * ih; };
-    var af = axisFmtFor(Math.max(Math.abs(sc.min), Math.abs(sc.max)), s.fmt);
 
     var g = "";
     for (var v = sc.min; v <= sc.max + sc.step / 2; v += sc.step) {
@@ -928,7 +945,7 @@
       var pts = [];
       data[si].forEach(function (v, i){ if (v != null) pts.push({ x: x(i), y: y(v) }); });
       if (!pts.length) return;
-      var d = smooth(pts);
+      var d = smooth(pts, T, T + ih);
       if (x_.fill) {
         g += '<path d="' + d + " L" + pts[pts.length - 1].x + "," + base + " L" + pts[0].x + "," + base +
              ' Z" fill="' + esc(x_.color) + '" fill-opacity=".10" stroke="none"/>';
@@ -1380,8 +1397,8 @@
       ? '<div class="tsr"><input type="search" placeholder="Find a row by name"' +
         ' aria-label="Find a row by name"></div>'
       : "";
-    return card(s, box + "<table" + (cls ? ' class="' + cls + '"' : "") + "><thead>" + head +
-                   "</thead><tbody>" + body + "</tbody></table>", true);
+    return card(s, box + '<div class="mx"><table' + (cls ? ' class="' + cls + '"' : "") + "><thead>" + head +
+                   "</thead><tbody>" + body + "</tbody></table></div>", true);
   }
 
   /* ---- column sorting ----------------------------------------------------

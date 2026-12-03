@@ -1,0 +1,11 @@
+{
+  "name": "gusto",
+  "version": "1.0.0",
+  "description": "Write payroll routines for a firm that runs client payroll in Gusto: prep changes from email, file the payroll journal, or pick a first routine, and never run a payroll or send an email.",
+  "author": {
+    "name": "Kick",
+    "email": "support@kick.co",
+    "url": "https://kick.co"
+  },
+  "displayName": "Gusto Starter Skills"
+}
